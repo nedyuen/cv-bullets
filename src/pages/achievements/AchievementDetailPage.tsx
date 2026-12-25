@@ -19,6 +19,7 @@ import { useWorkspaceUsageForAchievement } from "@/hooks/useWorkspaces";
 import { useRelevantJobTypesMap } from "@/hooks/useRelevantJobTypes";
 import { useJobTypes, useCompetencies, useTags } from "@/hooks/useSettings";
 import { useProject } from "@/hooks/useProjects";
+import { useSkills, skillLabel } from "@/hooks/useSkills";
 import { Archive, RotateCcw } from "lucide-react";
 
 function ProjectContextRow({ projectId }: { projectId: string }) {
@@ -51,10 +52,15 @@ export function AchievementDetailPage() {
   const jobTypes = useJobTypes(true);
   const competencies = useCompetencies(true);
   const tags = useTags();
+  const skills = useSkills();
   const jobTypesById = useMemo(() => new Map((jobTypes.data ?? []).map((j) => [j.id, j])), [jobTypes.data]);
 
   if (!achievement.data) return null;
   const a = achievement.data;
+
+  const mySkills = (skills.data ?? []).filter((s) => classification.data?.skillIds.includes(s.id));
+  const directCompetencyIds = classification.data?.competencyIds ?? [];
+  const competencyIds = [...new Set([...directCompetencyIds, ...mySkills.flatMap((s) => (s.competency_id ? [s.competency_id] : []))])];
 
   return (
     <div className="space-y-5">
@@ -129,12 +135,28 @@ export function AchievementDetailPage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Competencies</p>
               <div className="flex flex-wrap gap-1">
-                {(classification.data?.competencyIds ?? []).map((cid) => (
-                  <Badge key={cid} variant="secondary">
-                    {competencies.data?.find((c) => c.id === cid)?.name ?? cid}
+                {competencyIds.map((cid) => {
+                  const via = mySkills.filter((sk) => sk.competency_id === cid).map((sk) => sk.name);
+                  const sources = [directCompetencyIds.includes(cid) && "direct", via.length > 0 && `from ${via.join(", ")}`].filter(Boolean);
+                  return (
+                    <Badge key={cid} variant="secondary">
+                      {competencies.data?.find((c) => c.id === cid)?.name ?? cid}
+                      {via.length > 0 && <span className="ml-1 font-normal">· {sources.join(" and ")}</span>}
+                    </Badge>
+                  );
+                })}
+                {competencyIds.length === 0 && <span className="text-sm text-muted-foreground">None</span>}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Skills</p>
+              <div className="flex flex-wrap gap-1">
+                {mySkills.map((sk) => (
+                  <Badge key={sk.id} variant="outline">
+                    {skillLabel(sk)}
                   </Badge>
                 ))}
-                {classification.data?.competencyIds.length === 0 && <span className="text-sm text-muted-foreground">None</span>}
+                {mySkills.length === 0 && <span className="text-sm text-muted-foreground">None</span>}
               </div>
             </div>
             <div>

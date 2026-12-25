@@ -7,8 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useCareerRoles } from "@/hooks/useCareerRoles";
 import { useCreateProject, useUpdateProject, type ProjectWithContext } from "@/hooks/useProjects";
+import { useCompetencies } from "@/hooks/useSettings";
 import { useToast } from "@/components/ui/toast";
 import { Plus, Pencil } from "lucide-react";
+
+// Radix Select items can't have an empty value, so "no Competency" needs a sentinel.
+const NO_COMPETENCY = "none";
 
 interface ProjectFormDialogProps {
   defaultCareerRoleId?: string;
@@ -22,10 +26,17 @@ export function ProjectFormDialog({ defaultCareerRoleId, project, trigger }: Pro
   const [careerRoleId, setCareerRoleId] = useState(defaultCareerRoleId ?? "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [significance, setSignificance] = useState("");
+  const [hirenedName, setHirenedName] = useState("");
+  const [competencyId, setCompetencyId] = useState(NO_COMPETENCY);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
   const careerRoles = useCareerRoles();
+  // Archived ones are fetched too, so a Project keeps showing its current
+  // Competency after that Competency is archived.
+  const competencies = useCompetencies(true);
+  const competencyOptions = (competencies.data ?? []).filter((c) => c.status === "active" || c.id === project?.competency_id);
   const create = useCreateProject();
   const update = useUpdateProject();
   const { toast } = useToast();
@@ -36,12 +47,18 @@ export function ProjectFormDialog({ defaultCareerRoleId, project, trigger }: Pro
       setCareerRoleId(project.career_role_id);
       setName(project.name);
       setDescription(project.description ?? "");
+      setSignificance(project.significance_impact ?? "");
+      setHirenedName(project.hirened_project_name ?? "");
+      setCompetencyId(project.competency_id ?? NO_COMPETENCY);
       setStartDate(project.start_date ?? "");
       setEndDate(project.end_date ?? "");
     } else {
       setCareerRoleId(defaultCareerRoleId ?? "");
       setName("");
       setDescription("");
+      setSignificance("");
+      setHirenedName("");
+      setCompetencyId(NO_COMPETENCY);
       setStartDate("");
       setEndDate("");
     }
@@ -53,6 +70,9 @@ export function ProjectFormDialog({ defaultCareerRoleId, project, trigger }: Pro
       career_role_id: careerRoleId,
       name: name.trim(),
       description: description.trim() || null,
+      significance_impact: significance.trim() || null,
+      hirened_project_name: hirenedName.trim() || null,
+      competency_id: competencyId === NO_COMPETENCY ? null : competencyId,
       start_date: startDate || null,
       end_date: endDate || null,
     };
@@ -105,6 +125,26 @@ export function ProjectFormDialog({ defaultCareerRoleId, project, trigger }: Pro
             <Label htmlFor="project-name">Name</Label>
             <Input id="project-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Enterprise AI Transformation" />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="project-hirened">Hirened Project Name</Label>
+            <Input id="project-hirened" value={hirenedName} onChange={(e) => setHirenedName(e.target.value)} placeholder="Higher-level project shown in Hirened" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Competency</Label>
+            <Select value={competencyId} onValueChange={setCompetencyId}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_COMPETENCY}>None</SelectItem>
+                {competencyOptions.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="project-start">Start Date</Label>
@@ -118,6 +158,10 @@ export function ProjectFormDialog({ defaultCareerRoleId, project, trigger }: Pro
           <div className="space-y-1.5">
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="project-significance">Significance &amp; Impact</Label>
+            <Textarea id="project-significance" value={significance} onChange={(e) => setSignificance(e.target.value)} rows={3} />
           </div>
         </div>
         <DialogFooter>

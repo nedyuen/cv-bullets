@@ -15,6 +15,7 @@ export interface AchievementFilters {
   // below. An empty/omitted array means "no filter" for that dimension.
   jobTypeIds?: string[];
   competencyIds?: string[];
+  skillIds?: string[];
   companyIds?: string[];
   careerRoleIds?: string[];
   projectIds?: string[];
@@ -80,10 +81,17 @@ async function idsForCompanies(companyIds: string[]): Promise<Set<string>> {
 }
 
 async function idsForCompetencies(competencyIds: string[]): Promise<Set<string>> {
+  // Direct ∪ inherited from Skills (migration 0015).
   const { data, error } = await supabase
-    .from("achievement_competencies")
+    .from("achievement_relevant_competencies")
     .select("achievement_id")
     .in("competency_id", competencyIds);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.achievement_id));
+}
+
+async function idsForSkills(skillIds: string[]): Promise<Set<string>> {
+  const { data, error } = await supabase.from("achievement_skills").select("achievement_id").in("skill_id", skillIds);
   if (error) throw error;
   return new Set((data ?? []).map((r) => r.achievement_id));
 }
@@ -104,18 +112,19 @@ async function idsForJobTypes(jobTypeIds: string[]): Promise<Set<string>> {
 }
 
 // Global search (spec §41): matches an Achievement's own fields, OR any of
-// its Master/Application Wording text, Tags, Competencies, Project, Career
+// its Master/Application Wording text, Tags, Competencies, Skills, Project, Career
 // Role or Company names. This is a union across sources, then combined with
 // the other (AND) filters via the normal id-set intersection below.
 async function idsForSearchTerm(term: string): Promise<Set<string>> {
   const like = `%${term}%`;
   const ids = new Set<string>();
 
-  const [ownFields, tags, competencies, projects, careerRoles, companies, masterWordingVersions, applicationWordingVersions] =
+  const [ownFields, tags, competencies, skills, projects, careerRoles, companies, masterWordingVersions, applicationWordingVersions] =
     await Promise.all([
       supabase.from("achievements").select("id").or(`subject.ilike.${like},description.ilike.${like},significance_impact.ilike.${like},feedback.ilike.${like},draft.ilike.${like},notes.ilike.${like}`),
       supabase.from("tags").select("id").ilike("name", like),
       supabase.from("competencies").select("id").ilike("name", like),
+      supabase.from("skills").select("id").ilike("name", like),
       supabase.from("projects").select("id").ilike("name", like),
       supabase.from("career_roles").select("id").ilike("title", like),
       supabase.from("companies").select("id").ilike("name", like),
@@ -132,8 +141,12 @@ async function idsForSearchTerm(term: string): Promise<Set<string>> {
 
   const competencyIds = (competencies.data ?? []).map((c) => c.id);
   if (competencyIds.length) {
-    const { data } = await supabase.from("achievement_competencies").select("achievement_id").in("competency_id", competencyIds);
-    for (const r of data ?? []) ids.add(r.achievement_id);
+    for (const id of await idsForCompetencies(competencyIds)) ids.add(id);
+  }
+
+  const skillIds = (skills.data ?? []).map((s) => s.id);
+  if (skillIds.length) {
+    for (const id of await idsForSkills(skillIds)) ids.add(id);
   }
 
   const directProjectIds = new Set((projects.data ?? []).map((p) => p.id));
@@ -228,7 +241,8 @@ export function useAchievements(filters: AchievementFilters = {}) {
         // Career Roles and Companies are reached through Projects, so "none" means no Project.
         resolveDimension(filters.careerRoleIds, idsForCareerRoles, "achievement_relevant_projects"),
         resolveDimension(filters.companyIds, idsForCompanies, "achievement_relevant_projects"),
-        resolveDimension(filters.competencyIds, idsForCompetencies, "achievement_competencies"),
+        resolveDimension(filters.competencyIds, idsForCompetencies, "achievement_relevant_competencies"),
+        resolveDimension(filters.skillIds, idsForSkills, "achievement_skills"),
         resolveDimension(filters.tagIds, idsForTags, "achievement_tags"),
         resolveDimension(filters.jobTypeIds, idsForJobTypes, "achievement_relevant_job_types"),
         term ? idsForSearchTerm(term) : Promise.resolve(null),
@@ -278,7 +292,8 @@ export function useAchievement(id: string | undefined) {
 }
 
 export interface AchievementClassification {
-  competencyIds: string[];
+  competencyIds: string[]; // direct tags only — what the edit forms write back
+  skillIds: string[];
   jobTypeIds: string[];
   tagIds: string[];
   projectIds: string[];
@@ -289,7 +304,7 @@ export function useAchievementClassification(id: string | undefined) {
     queryKey: ["achievements", "classification", id],
     enabled: !!id,
     queryFn: async (): Promise<AchievementClassification> => {
-      const [comps, jts, tags, projs] = await Promise.all([
+      const [comps, jts, tags, projs, skills] = await Promise.all([
         supabase.from("achievement_competencies").select("competency_id").eq("achievement_id", id!),
         supabase.from("achievement_job_types").select("job_type_id").eq("achievement_id", id!),
         supabase.from("achievement_tags").select("tag_id").eq("achievement_id", id!),
@@ -298,12 +313,15 @@ export function useAchievementClassification(id: string | undefined) {
         // components (migration 0004), so this always reflects the correct
         // resolved set regardless of whether this Achievement is a compound.
         supabase.from("achievement_relevant_projects").select("project_id").eq("achievement_id", id!),
+        supabase.from("achievement_skills").select("skill_id").eq("achievement_id", id!),
       ]);
       if (comps.error) throw comps.error;
       if (jts.error) throw jts.error;
       if (tags.error) throw tags.error;
       if (projs.error) throw projs.error;
+      if (skills.error) throw skills.error;
       return {
+        skillIds: (skills.data ?? []).map((r) => r.skill_id),
         competencyIds: (comps.data ?? []).map((r) => r.competency_id),
         jobTypeIds: (jts.data ?? []).map((r) => r.job_type_id),
         tagIds: (tags.data ?? []).map((r) => r.tag_id),
@@ -323,14 +341,15 @@ export interface AchievementInput {
   rating: AchievementRating;
   rating_rationale?: string | null;
   competencyIds: string[];
+  skillIds: string[];
   jobTypeIds: string[];
   tagIds: string[];
   projectIds: string[];
 }
 
 async function syncJoinTable(
-  table: "achievement_competencies" | "achievement_job_types" | "achievement_tags" | "achievement_projects",
-  fkColumn: "competency_id" | "job_type_id" | "tag_id" | "project_id",
+  table: "achievement_competencies" | "achievement_job_types" | "achievement_tags" | "achievement_projects" | "achievement_skills",
+  fkColumn: "competency_id" | "job_type_id" | "tag_id" | "project_id" | "skill_id",
   achievementId: string,
   ids: string[],
 ) {
@@ -346,7 +365,7 @@ export function useCreateAchievement() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: AchievementInput) => {
-      const { competencyIds, jobTypeIds, tagIds, projectIds, ...achievementFields } = input;
+      const { competencyIds, skillIds, jobTypeIds, tagIds, projectIds, ...achievementFields } = input;
       const { data, error } = await supabase.from("achievements").insert(achievementFields).select().single();
       if (error) throw error;
       const achievement = data as Achievement;
@@ -355,6 +374,7 @@ export function useCreateAchievement() {
         syncJoinTable("achievement_job_types", "job_type_id", achievement.id, jobTypeIds),
         syncJoinTable("achievement_tags", "tag_id", achievement.id, tagIds),
         syncJoinTable("achievement_projects", "project_id", achievement.id, projectIds),
+        syncJoinTable("achievement_skills", "skill_id", achievement.id, skillIds),
       ]);
       return achievement;
     },
@@ -366,7 +386,7 @@ export function useUpdateAchievement() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...input }: AchievementInput & { id: string; status?: Status }) => {
-      const { competencyIds, jobTypeIds, tagIds, projectIds, status, ...achievementFields } = input;
+      const { competencyIds, skillIds, jobTypeIds, tagIds, projectIds, status, ...achievementFields } = input;
       const { data, error } = await supabase
         .from("achievements")
         .update({ ...achievementFields, ...(status ? { status } : {}) })
@@ -379,6 +399,7 @@ export function useUpdateAchievement() {
         syncJoinTable("achievement_job_types", "job_type_id", id, jobTypeIds),
         syncJoinTable("achievement_tags", "tag_id", id, tagIds),
         syncJoinTable("achievement_projects", "project_id", id, projectIds),
+        syncJoinTable("achievement_skills", "skill_id", id, skillIds),
       ]);
       return data as Achievement;
     },

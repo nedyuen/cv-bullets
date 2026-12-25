@@ -20,6 +20,7 @@ import { useJobTypes, useCompetencies, useTags } from "@/hooks/useSettings";
 import { useCompaniesWithCareerRoles } from "@/hooks/useCompanies";
 import { useCareerRoles } from "@/hooks/useCareerRoles";
 import { useProjects } from "@/hooks/useProjects";
+import { useSkills, skillLabel } from "@/hooks/useSkills";
 import { useRelevantJobTypesMap } from "@/hooks/useRelevantJobTypes";
 import { useMasterWordingsForAchievements } from "@/hooks/useMasterWordings";
 import { useCompoundAchievementIds } from "@/hooks/useCompoundAchievements";
@@ -40,6 +41,7 @@ export function AchievementsPage() {
   const [search, setSearch] = useState("");
   const [jobTypeIds, setJobTypeIds] = useState<string[]>([]);
   const [competencyIds, setCompetencyIds] = useState<string[]>([]);
+  const [skillIds, setSkillIds] = useState<string[]>([]);
   const [companyIds, setCompanyIds] = useState<string[]>([]);
   const [careerRoleIds, setCareerRoleIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
@@ -58,11 +60,13 @@ export function AchievementsPage() {
   const careerRoles = useCareerRoles();
   const projects = useProjects();
   const tags = useTags();
+  const skills = useSkills();
 
   const filters: AchievementFilters = {
     search,
     jobTypeIds: jobTypeIds.length ? jobTypeIds : undefined,
     competencyIds: competencyIds.length ? competencyIds : undefined,
+    skillIds: skillIds.length ? skillIds : undefined,
     companyIds: companyIds.length ? companyIds : undefined,
     careerRoleIds: careerRoleIds.length ? careerRoleIds : undefined,
     projectIds: projectIds.length ? projectIds : undefined,
@@ -77,6 +81,7 @@ export function AchievementsPage() {
   const activeFilterCount = [
     jobTypeIds.length > 0,
     competencyIds.length > 0,
+    skillIds.length > 0,
     companyIds.length > 0,
     careerRoleIds.length > 0,
     projectIds.length > 0,
@@ -115,7 +120,7 @@ export function AchievementsPage() {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 className="pl-8"
-                placeholder="Search Achievements, Wordings, Tags, Competencies, Project, Company..."
+                placeholder="Search Achievements, Wordings, Tags, Competencies, Skills, Project, Company..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -148,6 +153,12 @@ export function AchievementsPage() {
               selected={competencyIds}
               onChange={setCompetencyIds}
               placeholder="Competency"
+            />
+            <MultiSelect
+              options={[NONE_OPTION, ...(skills.data ?? []).map((s) => ({ value: s.id, label: skillLabel(s) }))]}
+              selected={skillIds}
+              onChange={setSkillIds}
+              placeholder="Skill"
             />
             <MultiSelect
               options={[NONE_OPTION, ...(companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))]}

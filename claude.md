@@ -207,6 +207,9 @@ Fields:
 - Career Role ID
 - Name
 - Description
+- Significance & Impact (added in migration 0013)
+- Hirened Project Name (optional free text, migration 0014)
+- Competency (optional, at most one, migration 0014)
 - Start Date
 - End Date
 - Status
@@ -218,6 +221,12 @@ Relationships:
 - belongs to exactly one Career Role;
 - can have many Achievements;
 - an Achievement can belong to multiple Projects.
+
+Description is a factual explanation of the work. Significance & Impact explains why the Project as a whole mattered (scale, business impact, strategic importance and so on). It is the Project-level counterpart of the Achievement field (§10) and is independent of it: neither is inherited or copied from the other.
+
+Hirened is a separate tool of the user's that displays projects at a higher level. Hirened Project Name records which higher-level Hirened project a Project rolls up into; several Projects may share one name. It is free text, with no integration with Hirened.
+
+A Project's Competency comes from the same controlled list as Achievement Competencies (§12). It describes the Project only and is not inherited by, or derived from, its Achievements.
 
 All Project fields (including Career Role) are editable after creation.
 
@@ -259,6 +268,7 @@ Rating (High / Medium / Low) replaces the original Mandatory / Optional flag (mi
 Achievement-level metadata includes:
 
 - Competencies
+- Skills (§12a)
 - Direct Job Types
 - Ad-hoc Tags
 - Projects
@@ -282,6 +292,32 @@ Competencies are controlled classification labels, e.g.:
 An Achievement can have multiple Competencies.
 
 Competencies are searchable and filterable and manageable in Settings.
+
+## 12a. Skills
+
+A Skill is a granular skill or typical job responsibility, e.g. "Data Visualisation" or "Create transformation roadmap". Fields: ID, Name, parent, Created At. Nothing else is tracked: no notes, ordering or archive status.
+
+Every Skill has exactly one parent, either a Competency or a Job Type (enforced by a CHECK constraint). A Skill cannot belong to two parents, and names are unique within a parent. The name and parent are editable. An Achievement can have many Skills, and a Skill many Achievements.
+
+### Competency inheritance
+
+Tagging an Achievement with a Competency-parented Skill makes it count under that Competency:
+
+Achievement Competencies = direct Competencies UNION Competencies of its Skills.
+
+Inherited Competencies are computed in the view `achievement_relevant_competencies` (with a `source` column of `direct` or `inherited`), never stored. Search, filters and Workspace recommendations must read this view. Direct tags are stored separately, so an Achievement tagged both ways shows both sources, and removing the Skill never removes a direct tag. The edit forms' Competency picker reflects direct tags only, with inherited ones noted beside it.
+
+### No Job Type inheritance
+
+Tagging a Job Type-parented Skill does NOT make the Achievement relevant to that Job Type. This is deliberate: the user uses Job Types to record which historic CV versions an Achievement appeared in, and Skills can be far more granular than that. Skills never affect `achievement_relevant_job_types`, Master Views, content gaps or Job Type recommendations. There is also no link from Job Types to Competencies.
+
+### Deletion
+
+Skills are permanently deleted (after a confirmation), not archived. Deleting one removes its Achievement links only, so an inherited Competency disappears with it. Direct tags are unaffected.
+
+### Skills page
+
+The Skills page (`/skills`) has By Competency and By Job Type views. Skills are created, edited and deleted there. Each Skill shows its count of active Achievements, is flagged when it has none, and expands to list them and add or remove them. Skills can also be picked in the Achievement edit dialog, and appear on the Achievement Detail Page.
 
 ## 13. Ad-hoc Tags
 
@@ -598,7 +634,7 @@ This protects CV drafts from unexpected library changes.
 Adding Achievements happens on its own page (`/workspaces/:id/add`, reached from the Workspace's Add Achievement button), not a pop-up. A row of quick filters (All / Included / Needs wording / Excluded, each with a count) lets the user jump straight to included Achievements that still lack wording. The page splits the library into "Recommended to include" and "Recommended to exclude". Each Achievement has a checkbox (include/exclude, user can override either way); clicking the Achievement expands its wording picker inline, so inclusion and wording are decided together on one screen. Picking a wording for an excluded Achievement includes it. The Add button is disabled while any included Achievement still has no wording. Wording text in the picker is selectable/copyable (so it can be pasted into custom text), and each expanded Achievement has a second tab showing its Description, Significance & Impact and Feedback read-only, with quick edit of its Draft, Notes and Competencies (saved straight to the Achievement, and they feed the recommendation).
 
 - High-rated Achievements are always recommended for inclusion.
-- Otherwise an Achievement is recommended for inclusion if it matches the Workspace's target Job Type (via `achievement_relevant_job_types`, i.e. direct ∪ inherited) or any of its target Competencies.
+- Otherwise an Achievement is recommended for inclusion if it matches the Workspace's target Job Type (via `achievement_relevant_job_types`, i.e. direct ∪ inherited) or any of its target Competencies (via `achievement_relevant_competencies`, so Skills count — §12a).
 - Everything else is recommended for exclusion.
 
 Wording selection per Achievement:
@@ -774,6 +810,7 @@ Search across:
 - Application Wording text
 - Tags
 - Competencies
+- Skills
 - Project
 - Career Role
 - Company
@@ -781,7 +818,8 @@ Search across:
 Filters:
 
 - Job Type
-- Competency
+- Competency (direct or inherited from Skills)
+- Skill
 - Project
 - Company
 - Career Role
@@ -792,7 +830,7 @@ Filters:
 - Has Application Wording
 - Workspace usage
 
-Job Type, Competency, Project, Company, Career Role, Tags and Rating each support selecting multiple values at once, combined with OR within that filter (e.g. Job Type A or Job Type B) — each of the first six of these dropdowns (not Rating, which has no "none" value) also offers a "(None)" option that matches Achievements with nothing in that dimension (e.g. Project = none; Company and Career Role are reached through Projects, so "none" means no Project), and it is OR'd with any real values selected alongside it — selecting nothing in a filter means no constraint from it (equivalent to the old single-select "Any"). Different filter dimensions still combine with AND (e.g. (Job Type A OR B) AND (Company X)). The two-valued filters (Active/Archived, Has Master Wording, Has Application Wording, Workspace usage) remain single-select, since "OR" doesn't add anything meaningful to a toggle.
+Job Type, Competency, Skill, Project, Company, Career Role, Tags and Rating each support selecting multiple values at once, combined with OR within that filter (e.g. Job Type A or Job Type B) — each of these dropdowns except Rating also offers a "(None)" option that matches Achievements with nothing in that dimension (e.g. Project = none; Company and Career Role are reached through Projects, so "none" means no Project), and it is OR'd with any real values selected alongside it — selecting nothing in a filter means no constraint from it (equivalent to the old single-select "Any"). Different filter dimensions still combine with AND (e.g. (Job Type A OR B) AND (Company X)). The two-valued filters (Active/Archived, Has Master Wording, Has Application Wording, Workspace usage) remain single-select, since "OR" doesn't add anything meaningful to a toggle.
 
 Search exists both for retrieval and inspiration.
 
@@ -803,7 +841,7 @@ Show:
 1. Header: Subject, ID, status, Edit, Archive.
 2. Career Context: Company, Career Role, Projects.
 3. Achievement information: Description, Significance & Impact, Feedback, Draft, Notes.
-4. Classification: Competencies, direct Job Types, inherited Job Types, Tags.
+4. Classification: Competencies (marked direct and/or from Skills), Skills, direct Job Types, inherited Job Types, Tags.
 5. Master Wordings with versions.
 6. Application Wordings with Application, Company, Job Title, Date Applied, exact wording and source Master Wording/version.
 7. Compound relationships.
@@ -834,7 +872,9 @@ Optionally show similar applications by Job Type for inspiration. This is retrie
 
 ## 44. Projects
 
-There is no standalone Projects page. Before this change, the Career page showed Company → Career Role → Project, and a separate Projects page also showed every Project with its linked Achievements — the same information reached two duplicate ways. Projects are now shown and managed entirely inline within the Career page (§45), nested under their Career Role. Project records themselves, their fields, and their Edit/Archive controls are unchanged — only the standalone page and its route/nav entry are gone.
+A standalone Projects page (`/projects`) displays the details of every Project: name, Competency, Career Role and Company, dates, Hirened Project Name, Description, Significance & Impact, Archived badge, and its linked Achievements (expandable, listed as in §45). Projects can be created, edited and archived/restored from here, and an Include Archived toggle applies to both the Projects and their listed Achievements.
+
+An earlier version removed this page because it duplicated the Career page. It was reinstated once Projects carried enough detail to warrant their own view. The Career page (§45) still shows Projects nested under their Career Role as the compact, hierarchical view.
 
 ## 45. Career
 
@@ -842,7 +882,7 @@ Show:
 
 Company → Career Role → Project → Achievement
 
-This provides historical context for Achievements, and is the single place Projects are browsed and managed (see §44).
+This provides historical context for Achievements. Projects can be browsed and managed here as well as on the Projects page (see §44).
 
 Company, Career Role and Project can all be created and edited from here.
 
@@ -862,6 +902,16 @@ Manage:
 - Job Types: create, rename, archive.
 - Competencies: create, rename, archive.
 - Tags: dynamically user-created.
+- Export (§46a).
+
+## 46a. Data Export
+
+Settings → Export offers two Excel downloads, both generated in the browser and both including archived records:
+
+- **Readable export**: for reading and keeping offline. It contains what the UI shows, with names and wording text in place of references, and no IDs or timestamps. Sheets: Achievements, Master Wordings (all versions), Application Wordings (all versions), Applications, CV Workspaces, Career, Projects, Skills, Settings Lists. Derived relationships are read from the database views (§15, §24, §12a).
+- **Full backup**: for rebuilding the database. One sheet per table with every column, including IDs and timestamps, plus a `_backup_info` sheet giving row counts and the order to restore tables in. There is no in-app restore.
+
+An export fails as a whole rather than saving a partial file, including when any text exceeds Excel's cell limit. The table list is maintained by hand in `src/lib/export/tables.ts`: every new table must be added there.
 
 ## 47. Archiving
 
@@ -931,6 +981,9 @@ projects:
 - career_role_id
 - name
 - description
+- significance_impact (added in migration 0013)
+- hirened_project_name (nullable text, migration 0014)
+- competency_id (nullable, references competencies, migration 0014)
 - start_date
 - end_date
 - status
@@ -984,6 +1037,21 @@ achievement_competencies:
 
 - achievement_id
 - competency_id
+
+skills (migration 0015):
+
+- id
+- name
+- competency_id nullable
+- job_type_id nullable (exactly one of the two parents is set)
+- created_at
+
+achievement_skills (migration 0015):
+
+- achievement_id
+- skill_id
+
+`achievement_relevant_competencies` (view, migration 0015): `achievement_id`, `competency_id`, `source`. See §12a.
 
 tags:
 
@@ -1134,13 +1202,16 @@ Achievement metadata:
 
 ## 53. Main Navigation
 
-Primary navigation:
+Primary navigation, in this order (it follows the flow from career history to application):
 
-- CV Workspaces
-- Achievements
-- Master Views (§40 — browse Achievements and their relevant wording for one target Job Type at a time, grouped by Company and Career Role)
-- Applications
+- Dashboard
 - Career
+- Projects (§44)
+- Achievements
+- Skills (§12a)
+- Master Views (§40 — browse Achievements and their relevant wording for one target Job Type at a time, grouped by Company and Career Role)
+- CV Workspaces
+- Applications
 - Settings
 
 CV Workspaces and Achievements should receive the greatest prominence.

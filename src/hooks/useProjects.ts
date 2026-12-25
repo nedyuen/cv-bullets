@@ -4,6 +4,7 @@ import type { Project, Status } from "@/types/database";
 
 export interface ProjectWithContext extends Project {
   career_roles: { id: string; title: string; companies: { id: string; name: string } | null } | null;
+  competencies: { id: string; name: string } | null;
 }
 
 export function useProjects(includeArchived = false, careerRoleId?: string) {
@@ -12,7 +13,7 @@ export function useProjects(includeArchived = false, careerRoleId?: string) {
     queryFn: async () => {
       let query = supabase
         .from("projects")
-        .select("*, career_roles(id, title, companies(id, name))")
+        .select("*, career_roles(id, title, companies(id, name)), competencies(id, name)")
         .order("start_date", { ascending: false });
       if (!includeArchived) query = query.eq("status", "active");
       if (careerRoleId) query = query.eq("career_role_id", careerRoleId);
@@ -30,7 +31,7 @@ export function useProject(id: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("projects")
-        .select("*, career_roles(id, title, companies(id, name))")
+        .select("*, career_roles(id, title, companies(id, name)), competencies(id, name)")
         .eq("id", id!)
         .single();
       if (error) throw error;
@@ -43,6 +44,9 @@ export interface ProjectInput {
   career_role_id: string;
   name: string;
   description?: string | null;
+  significance_impact?: string | null;
+  hirened_project_name?: string | null;
+  competency_id?: string | null;
   start_date?: string | null;
   end_date?: string | null;
 }

@@ -59,7 +59,8 @@ export function useWorkspaceCompetencyIds(workspaceId: string | undefined) {
 
 // Which Achievements match a Workspace's targets, for the include/exclude
 // recommendation. Job Type matches read achievement_relevant_job_types (direct
-// ∪ inherited, spec §15), never the raw direct table.
+// ∪ inherited, spec §15), and Competency matches read
+// achievement_relevant_competencies (direct ∪ from Skills), never the raw tables.
 export function useWorkspaceTargetMatches(jobTypeId: string | null, competencyIds: string[]) {
   return useQuery({
     queryKey: ["workspaces", "targetMatches", jobTypeId, competencyIds],
@@ -69,7 +70,7 @@ export function useWorkspaceTargetMatches(jobTypeId: string | null, competencyId
           ? supabase.from("achievement_relevant_job_types").select("achievement_id").eq("job_type_id", jobTypeId)
           : Promise.resolve({ data: [], error: null }),
         competencyIds.length
-          ? supabase.from("achievement_competencies").select("achievement_id, competency_id").in("competency_id", competencyIds)
+          ? supabase.from("achievement_relevant_competencies").select("achievement_id, competency_id").in("competency_id", competencyIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (jt.error) throw jt.error;
@@ -78,7 +79,8 @@ export function useWorkspaceTargetMatches(jobTypeId: string | null, competencyId
       const competencyMatches = new Map<string, string[]>();
       for (const r of comp.data ?? []) {
         const arr = competencyMatches.get(r.achievement_id) ?? [];
-        arr.push(r.competency_id);
+        // One row per source (direct / inherited), so de-duplicate.
+        if (!arr.includes(r.competency_id)) arr.push(r.competency_id);
         competencyMatches.set(r.achievement_id, arr);
       }
       return { jobTypeMatches, competencyMatches };

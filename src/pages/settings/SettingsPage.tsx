@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PageHeader } from "@/components/common/page-header";
+import { ExportCard } from "@/components/settings/export-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -79,12 +80,13 @@ export function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Settings" description="Manage Job Types, Competencies and view Tags." />
+      <PageHeader title="Settings" description="Manage Job Types, Competencies, Tags and data exports." />
       <Tabs defaultValue="jobTypes">
         <TabsList>
           <TabsTrigger value="jobTypes">Job Types</TabsTrigger>
           <TabsTrigger value="competencies">Competencies</TabsTrigger>
           <TabsTrigger value="tags">Tags</TabsTrigger>
+          <TabsTrigger value="export">Export</TabsTrigger>
         </TabsList>
 
         <TabsContent value="jobTypes">
@@ -133,6 +135,10 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="export">
+          <ExportCard />
         </TabsContent>
       </Tabs>
     </div>

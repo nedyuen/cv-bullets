@@ -14,6 +14,8 @@ import { MasterViewsPage } from "@/pages/achievements/MasterViewsPage";
 import { ApplicationsPage } from "@/pages/applications/ApplicationsPage";
 import { ApplicationDetailPage } from "@/pages/applications/ApplicationDetailPage";
 import { CareerPage } from "@/pages/career/CareerPage";
+import { ProjectsPage } from "@/pages/projects/ProjectsPage";
+import { SkillsPage } from "@/pages/skills/SkillsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -49,6 +51,8 @@ export default function App() {
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/applications/:id" element={<ApplicationDetailPage />} />
           <Route path="/career" element={<CareerPage />} />
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/skills" element={<SkillsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Routes>

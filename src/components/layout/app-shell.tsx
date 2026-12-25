@@ -2,17 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/common/error-boundary";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, Layers, BookOpen, Target, Briefcase, Building2, Settings, Menu, X, LogOut } from "lucide-react";
+import { LayoutDashboard, Layers, BookOpen, Target, Briefcase, Building2, FolderKanban, ListChecks, Settings, Menu, X, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/workspaces", label: "CV Workspaces", icon: Layers },
-  { to: "/achievements", label: "Achievements", icon: BookOpen },
-  { to: "/master-views", label: "Master Views", icon: Target },
-  { to: "/applications", label: "Applications", icon: Briefcase },
   { to: "/career", label: "Career", icon: Building2 },
+  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/achievements", label: "Achievements", icon: BookOpen },
+  { to: "/skills", label: "Skills", icon: ListChecks },
+  { to: "/master-views", label: "Master Views", icon: Target },
+  { to: "/workspaces", label: "CV Workspaces", icon: Layers },
+  { to: "/applications", label: "Applications", icon: Briefcase },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

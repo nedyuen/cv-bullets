@@ -28,11 +28,23 @@ export interface Project {
   career_role_id: string;
   name: string;
   description: string | null;
+  significance_impact: string | null;
+  hirened_project_name: string | null;
+  competency_id: string | null;
   start_date: string | null;
   end_date: string | null;
   status: Status;
   created_at: string;
   updated_at: string;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  // Exactly one of these two is set.
+  competency_id: string | null;
+  job_type_id: string | null;
+  created_at: string;
 }
 
 export type AchievementRating = "high" | "medium" | "low";

@@ -7,6 +7,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { useToast } from "@/components/ui/toast";
 import { useAchievementClassification, useQuickEditAchievement } from "@/hooks/useAchievements";
 import { useCompetencies } from "@/hooks/useSettings";
+import { useSkills } from "@/hooks/useSkills";
 import type { Achievement } from "@/types/database";
 
 // Quick edit of an Achievement's Draft, Notes and Competencies without leaving the
@@ -17,6 +18,8 @@ export function AchievementQuickEdit({ achievement }: { achievement: Achievement
   const [competencyDraft, setCompetencyDraft] = useState<string[] | null>(null);
   const classification = useAchievementClassification(achievement.id);
   const competencies = useCompetencies();
+  const skills = useSkills();
+  const fromSkills = [...new Set((skills.data ?? []).filter((s) => classification.data?.skillIds.includes(s.id)).map((s) => s.competencies?.name).filter(Boolean))];
   const save = useQuickEditAchievement();
   const { toast } = useToast();
 
@@ -57,6 +60,7 @@ export function AchievementQuickEdit({ achievement }: { achievement: Achievement
           onChange={setCompetencyDraft}
           placeholder="Select Competencies"
         />
+        {fromSkills.length > 0 && <p className="text-xs text-muted-foreground">Also from Skills: {fromSkills.join(", ")}</p>}
       </div>
       <Button size="sm" onClick={submit} disabled={!dirty || save.isPending || classification.isLoading}>
         <Save className="h-3.5 w-3.5" /> Save

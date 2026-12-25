@@ -20,6 +20,7 @@ interface MultiSelectProps {
   creatable?: boolean;
   onCreate?: (label: string) => void | Promise<void>;
   className?: string;
+  hideSelected?: boolean; // for callers that list the selection themselves
 }
 
 export function MultiSelect({
@@ -31,6 +32,7 @@ export function MultiSelect({
   creatable = false,
   onCreate,
   className,
+  hideSelected = false,
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -55,7 +57,7 @@ export function MultiSelect({
             className="w-full justify-between font-normal"
           >
             <span className="truncate text-muted-foreground">
-              {selected.length > 0 ? `${selected.length} selected` : placeholder}
+              {!hideSelected && selected.length > 0 ? `${selected.length} selected` : placeholder}
             </span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
@@ -102,7 +104,7 @@ export function MultiSelect({
           </Command>
         </PopoverContent>
       </Popover>
-      {selected.length > 0 && (
+      {!hideSelected && selected.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {selected.map((value) => {
             const opt = options.find((o) => o.value === value);

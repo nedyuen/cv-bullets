@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Archive, RotateCcw, Pencil } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil } from "lucide-react";
 import { PageHeader, EmptyState } from "@/components/common/page-header";
-import { StatusBadge, RatingBadge } from "@/components/common/status-badge";
+import { StatusBadge } from "@/components/common/status-badge";
+import { ArchiveToggleButton } from "@/components/common/archive-toggle-button";
+import { ProjectAchievementsList } from "@/components/career/project-achievements-list";
 import { CompanyFormDialog } from "@/components/career/company-form-dialog";
 import { CareerRoleFormDialog } from "@/components/career/career-role-form-dialog";
 import { ProjectFormDialog } from "@/components/career/project-form-dialog";
@@ -12,55 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useCompaniesWithCareerRoles, useUpdateCompany } from "@/hooks/useCompanies";
 import { useCareerRoles, useUpdateCareerRole, type CareerRoleWithCompany } from "@/hooks/useCareerRoles";
 import { useProjects, useProjectAchievementCounts, useUpdateProject } from "@/hooks/useProjects";
-import { useAchievements } from "@/hooks/useAchievements";
 import type { Status } from "@/types/database";
-import { Link } from "react-router-dom";
-
-function ProjectAchievementsList({ projectId, includeArchived }: { projectId: string; includeArchived: boolean }) {
-  const achievements = useAchievements({ projectIds: [projectId], includeArchived });
-
-  if (achievements.isLoading) {
-    return <p className="text-sm text-muted-foreground px-2 py-1.5">Loading…</p>;
-  }
-  if ((achievements.data ?? []).length === 0) {
-    return <p className="text-sm text-muted-foreground px-2 py-1.5">No Achievements linked yet.</p>;
-  }
-  return (
-    <div className="space-y-1">
-      {achievements.data!.map((a) => (
-        <Link
-          key={a.id}
-          to={`/achievements/${a.id}`}
-          className="flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
-        >
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium text-foreground">{a.subject}</span>
-              {a.rating !== "low" && <RatingBadge rating={a.rating} />}
-              {a.status === "archived" && <StatusBadge status={a.status} />}
-            </div>
-          </div>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-function ArchiveToggleButton({ status, onToggle }: { status: Status; onToggle: () => void }) {
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      aria-label={status === "active" ? "Archive" : "Restore"}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-    >
-      {status === "active" ? <Archive className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}
-    </Button>
-  );
-}
 
 function CompanyNode({
   companyId,

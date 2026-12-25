@@ -10,6 +10,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { useToast } from "@/components/ui/toast";
 import { useJobTypes, useCompetencies, useTags, useCreateTag } from "@/hooks/useSettings";
 import { useProjects } from "@/hooks/useProjects";
+import { useSkills, skillLabel } from "@/hooks/useSkills";
 import {
   useCreateAchievement,
   useUpdateAchievement,
@@ -44,6 +45,7 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
   const [rating, setRating] = useState<AchievementRating>("low");
   const [ratingRationale, setRatingRationale] = useState("");
   const [competencyIds, setCompetencyIds] = useState<string[]>([]);
+  const [skillIds, setSkillIds] = useState<string[]>([]);
   const [jobTypeIds, setJobTypeIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
@@ -53,6 +55,9 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
   const competencies = useCompetencies();
   const tags = useTags();
   const projects = useProjects();
+  const skills = useSkills();
+  // Competencies supplied by the selected Skills, shown beside the direct picker.
+  const fromSkills = [...new Set((skills.data ?? []).filter((s) => skillIds.includes(s.id)).map((s) => s.competencies?.name).filter(Boolean))];
   const createTag = useCreateTag();
   const classification = useAchievementClassification(isEdit ? achievement!.id : undefined);
   const masterWordings = useMasterWordingsForAchievement(isEdit ? achievement!.id : undefined, true);
@@ -87,6 +92,7 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
       setRating("low");
       setRatingRationale("");
       setCompetencyIds([]);
+      setSkillIds([]);
       setJobTypeIds([]);
       setTagIds([]);
       setProjectIds([]);
@@ -96,6 +102,7 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
   useEffect(() => {
     if (isEdit && classification.data) {
       setCompetencyIds(classification.data.competencyIds);
+      setSkillIds(classification.data.skillIds);
       setJobTypeIds(classification.data.jobTypeIds);
       setTagIds(classification.data.tagIds);
       setProjectIds(classification.data.projectIds);
@@ -117,6 +124,7 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
       rating,
       rating_rationale: ratingRationale.trim() || null,
       competencyIds,
+      skillIds,
       jobTypeIds,
       tagIds,
       // Compound Achievements never store direct Project rows — their
@@ -241,6 +249,7 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
                     onChange={setCompetencyIds}
                     placeholder="Select Competencies"
                   />
+                  {fromSkills.length > 0 && <p className="text-xs text-muted-foreground">Also from Skills: {fromSkills.join(", ")}</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label>Direct Job Types</Label>
@@ -251,6 +260,16 @@ export function AchievementFormDialog({ achievement, trigger }: AchievementFormD
                     placeholder="Select Job Types"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Skills</Label>
+                <MultiSelect
+                  options={(skills.data ?? []).map((s) => ({ value: s.id, label: skillLabel(s) }))}
+                  selected={skillIds}
+                  onChange={setSkillIds}
+                  placeholder="Select Skills"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
